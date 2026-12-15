@@ -1,10 +1,8 @@
-# \# Hajj Fleet Pulse
+# Hajj Fleet Pulse
 
-# 
+**Umm Al-Qura University**
 
-# \*\*Umm Al-Qura University\*\*  
-
-# \*\*Course:\*\* CEN2901 – Data Engineering  
+**Course:** CEN2901 – Data Engineering
 
 ## Team Members
 
@@ -14,475 +12,247 @@
 | Abdulrahman Talal Alqurashi | 445003089 |
 | Mohmad Abdulrahman Alghamdi | 445001675 |
 | Albaraa Adulqader Alsaedi | 443002385 |
-# 
 
-# \## 1. Project Overview
+---
 
-# 
+## 1. Project Overview
 
-# Hajj Fleet Pulse is a data engineering pipeline designed to collect, validate, transform, and analyze GPS data from buses operating during Hajj.
+Hajj Fleet Pulse is a data engineering pipeline designed to collect, validate, transform, and analyze GPS data from buses operating during Hajj.
 
-# 
+The project uses Python, PostgreSQL, PostGIS, MobilityDB, Docker, and SQL to analyze bus trajectories, zone visits, transportation plans, and database query performance.
 
-# The project uses Python, PostgreSQL, PostGIS, MobilityDB, Docker, and SQL to analyze bus trajectories, zone visits, transportation plans, and database query performance.
+## 2. Requirements
 
-# 
+- Docker Desktop with Docker Compose
+- Python 3.11 or newer
+- At least 4 GB of memory allocated to Docker
+- Windows PowerShell or an equivalent terminal
+- PostgreSQL with PostGIS and MobilityDB
 
-# \## 2. Requirements
+## 3. System Architecture
 
-# 
+Bus Simulator → Python Ingester → Raw Layer → Data Quality Validation → Silver Layer → MobilityDB Trajectories → Analytics and Reports
 
-# \- Docker Desktop with Docker Compose
+### Architecture Diagram
 
-# \- Python 3.11 or newer
+![System Architecture](docs/Architecture_Diagram.png)
 
-# \- At least 4 GB of memory allocated to Docker
+### ER Diagram
 
-# \- Windows PowerShell or an equivalent terminal
+![ER Diagram](docs/ER_Diagram.png)
 
-# \- PostgreSQL with PostGIS and MobilityDB
+## 4. Project Structure
 
-# 
+| Directory | Description |
+|---|---|
+| data/ | Reference CSV files and route data |
+| ingest/ | Python ingestion programs |
+| simulator/ | Bus simulator |
+| sql/ddl/ | Database schemas, tables, and constraints |
+| sql/transform/ | Data cleaning and transformation |
+| sql/analytics/ | SQL analytics and performance testing |
+| docs/ | Diagrams, reports, and benchmark results |
+| tools/ | Stream testing utilities |
 
-# \## 3. System Architecture
+## 5. Start the Environment
 
-# 
+Open PowerShell in the project directory.
 
-# Bus Simulator → Python Ingester → Raw Layer → Data Quality Validation → Silver Layer → MobilityDB Trajectories → Analytics and Reports
+```powershell
+docker compose up -d --build
+```
 
-# 
+Check the services:
 
-# The architecture diagram is available in `docs/Architecture\_Diagram.png`.
+```powershell
+docker compose ps
+```
 
-# 
+Check the local simulator:
 
-# The relational database diagram is available in `docs/ER\_Diagram.png`.
+```powershell
+curl.exe http://localhost:8081/status
+```
 
-# 
+Connect to PostgreSQL:
 
-# \## 4. Project Structure
+```powershell
+docker compose exec db psql -U student -d transit
+```
 
-# 
+## 6. Python Environment
 
-# | Directory | Description |
+Create a virtual environment:
 
-# |---|---|
+```powershell
+python -m venv .venv
+```
 
-# | data/ | Reference CSV files and route data |
+Install dependencies:
 
-# | ingest/ | Python ingestion programs |
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r ingest\requirements.txt
+```
 
-# | simulator/ | Bus simulator |
+## 7. SQL Execution
 
-# | sql/ddl/ | Database schemas, tables, and constraints |
+SQL files can be executed from the project root using PowerShell:
 
-# | sql/transform/ | Data cleaning and transformation |
+```powershell
+function Run-SQL($file) {
+    Get-Content $file -Raw -Encoding UTF8 |
+    docker compose exec -T db psql -U student -d transit -v ON_ERROR_STOP=1
 
-# | sql/analytics/ | SQL analytics and performance testing |
+    if ($LASTEXITCODE -ne 0) {
+        throw "SQL execution failed: $file"
+    }
+}
+```
 
-# | docs/ | Diagrams, reports, and benchmark results |
+### Milestone 1 – Data Ingestion
 
-# | tools/ | Stream testing utilities |
+Prepare the raw and reference tables:
 
-# 
+```powershell
+Run-SQL sql\ddl\01_raw.sql
+Run-SQL sql\ddl\02_reference.sql
+Run-SQL sql\transform\01_geometry.sql
+Run-SQL sql\ddl\03_bus_plan.sql
+```
 
-# \## 5. Start the Environment
+Load the reference CSV data from the container's `/data` directory using the original reference-loading procedure.
 
-# 
+Load bus-to-plan assignments while the simulator is available:
 
-# Open PowerShell in the project directory.
+```powershell
+.\.venv\Scripts\python.exe ingest\load_bus_plan.py
+```
+
+Prepare simulation-run tracking:
+
+```powershell
+Run-SQL sql\ddl\04_sim_run.sql
+Run-SQL sql\transform\02_fix_run.sql
+Run-SQL sql\ddl\05_run_constraint.sql
+```
 
-# 
+Start the Python ingester:
 
-# ```powershell
+```powershell
+.\.venv\Scripts\python.exe ingest\ingester.py
+```
 
-# docker compose up -d --build
+The ingester collects GPS messages, inserts micro-batches, records simulator status, maintains load-audit information, and reconnects automatically after interruptions.
 
-# ```
+After ingestion is complete, stop the ingester before running the offline transformations.
 
-# 
+### Milestone 2 – Relational Model and Data Quality
 
-# Check the services:
+Execute the following files in order:
 
-# 
+```powershell
+Run-SQL sql\ddl\06_normalized_schema.sql
+Run-SQL sql\transform\03_load_normalized.sql
+Run-SQL sql\ddl\07_bus_plan_normalized.sql
+Run-SQL sql\transform\04_load_bus_plan.sql
+Run-SQL sql\ddl\08_zone.sql
+Run-SQL sql\transform\05_load_zones.sql
+Run-SQL sql\ddl\09_update_bus_plan.sql
+Run-SQL sql\ddl\10_data_quality.sql
+Run-SQL sql\transform\06_data_quality.sql
+Run-SQL sql\transform\07_load_silver.sql
+Run-SQL sql\analytics\01_dq_summary.sql
+Run-SQL sql\analytics\02_dq_report.sql
+```
 
-# ```powershell
+### Milestone 3 – Trajectories and Zone Events
 
-# docker compose ps
+```powershell
+Run-SQL sql\transform\08_trajectories.sql
+Run-SQL sql\analytics\03_trajectory_stats.sql
+Run-SQL sql\transform\09_zone_events.sql
+Run-SQL sql\analytics\04_zone_report.sql
+```
 
-# ```
+### Milestone 4 – Analytics and Performance
 
-# 
+```powershell
+Run-SQL sql\analytics\05_bus_speed.sql
+Run-SQL sql\analytics\06_slowest_plans.sql
+Run-SQL sql\analytics\07_index_benchmark.sql
+```
 
-# Check the local simulator:
+The benchmark temporarily removes constraint indexes inside a transaction and restores them using ROLLBACK.
 
-# 
+For each benchmark condition, execute one warm-up run followed by five measured runs and calculate the median execution time.
 
-# ```powershell
+The numbered SQL scripts are intended for staged initialization. They should not all be rerun blindly against an already populated database.
 
-# curl.exe http://localhost:8081/status
+## 8. Local Experimental Results
 
-# ```
+| Metric | Result |
+|---|---:|
+| Reference buses | 2,090 |
+| Transport plans | 57 |
+| Raw GPS records | 369,836 |
+| Clean GPS records | 369,836 |
+| Rejected records | 0 |
+| Bus trajectories | 6,021 |
+| Role-based zone events | 33,070 |
+| Unique geographic zones | 36 |
+| Plan-zone associations | 284 |
 
-# 
+## 9. Index Performance
 
-# Connect to PostgreSQL:
+| Query | Before (ms) | After (ms) | Improvement |
+|---|---:|---:|---:|
+| Bus Query – B-tree | 13.270 | 0.109 | 99.18% |
+| Spatial Query – GiST | 172.824 | 16.116 | 90.67% |
+| Speed Query – B-tree | 41.716 | 42.304 | -1.41% |
 
-# 
+The speed index did not improve performance because approximately 95.25% of the records satisfied the speed filter.
 
-# ```powershell
+## 10. Reports
 
-# docker compose exec db psql -U student -d transit
+All experimental results are available in the `docs/` directory.
 
-# ```
+| File | Description |
+|---|---|
+| [ER Diagram](docs/ER_Diagram.png) | Relational database model |
+| [Architecture Diagram](docs/Architecture_Diagram.png) | System architecture |
+| [Row Count Report](docs/row_count_report.csv) | Database record counts |
+| [Data Quality Report](docs/data_quality_report.csv) | Data validation results |
+| [Trajectory Report](docs/trajectory_report.csv) | Bus movement trajectories |
+| [Zone Events Report](docs/zone_events_report.csv) | Geographic zone events |
+| [Bus Speed Report](docs/bus_speed_report.csv) | Individual bus speeds |
+| [Plan Speed Report](docs/plan_speed_report.csv) | Transportation plan speeds |
+| [Slowest Plans Report](docs/slowest_plans_report.csv) | Slowest transportation plans |
+| [Index Performance Report](docs/index_performance_report.csv) | Index performance comparison |
+| [Benchmark Trials](docs/index_benchmark_trials.csv) | Individual benchmark measurements |
+| [Final Project Report](docs/report.pdf) | Complete project report |
 
-# 
+## 11. Limitations
 
-# \## 6. Python Environment
+The reported results were collected using the local simulator. Full ingestion and fault-validation testing against the instructor's shared simulator have not yet been confirmed.
 
-# 
+Run 3 was interrupted during reconnection testing. The analytics include this partial run.
 
-# Create a virtual environment:
+One transport plan has missing entrance geometry. All 57 plans share their respective departure and return parking zones, so parking events must not be double-counted when interpreting physical visits.
 
-# 
+The additional 30-meter zone buffer described in the assignment requires further validation.
 
-# ```powershell
+## 12. Stop the Project
 
-# python -m venv .venv
+To stop the containers while preserving the database:
 
-# ```
+```powershell
+docker compose stop
+```
 
-# 
+To resume database analysis:
 
-# Install dependencies:
+```powershell
+docker compose start db
+```
 
-# 
-
-# ```powershell
-
-# .\\.venv\\Scripts\\python.exe -m pip install -r ingest\\requirements.txt
-
-# ```
-
-# 
-
-# \## 7. SQL Execution
-
-# 
-
-# SQL files can be executed from the project root using PowerShell:
-
-# 
-
-# ```powershell
-
-# function Run-SQL($file) {
-
-# &#x20;   Get-Content $file -Raw -Encoding UTF8 |
-
-# &#x20;   docker compose exec -T db psql -U student -d transit -v ON\_ERROR\_STOP=1
-
-# 
-
-# &#x20;   if ($LASTEXITCODE -ne 0) {
-
-# &#x20;       throw "SQL execution failed: $file"
-
-# &#x20;   }
-
-# }
-
-# ```
-
-# 
-
-# \### Milestone 1 – Data Ingestion
-
-# 
-
-# Prepare the raw and reference tables:
-
-# 
-
-# ```powershell
-
-# Run-SQL sql\\ddl\\01\_raw.sql
-
-# Run-SQL sql\\ddl\\02\_reference.sql
-
-# Run-SQL sql\\transform\\01\_geometry.sql
-
-# Run-SQL sql\\ddl\\03\_bus\_plan.sql
-
-# ```
-
-# 
-
-# Load the reference CSV data from the container's `/data` directory using the original reference-loading procedure.
-
-# 
-
-# Load bus-to-plan assignments while the simulator is available:
-
-# 
-
-# ```powershell
-
-# .\\.venv\\Scripts\\python.exe ingest\\load\_bus\_plan.py
-
-# ```
-
-# 
-
-# Prepare simulation-run tracking:
-
-# 
-
-# ```powershell
-
-# Run-SQL sql\\ddl\\04\_sim\_run.sql
-
-# Run-SQL sql\\transform\\02\_fix\_run.sql
-
-# Run-SQL sql\\ddl\\05\_run\_constraint.sql
-
-# ```
-
-# 
-
-# Start the Python ingester:
-
-# 
-
-# ```powershell
-
-# .\\.venv\\Scripts\\python.exe ingest\\ingester.py
-
-# ```
-
-# 
-
-# The ingester collects GPS messages, inserts micro-batches, records simulator status, maintains load-audit information, and reconnects automatically after interruptions.
-
-# 
-
-# After ingestion is complete, stop the ingester before running the offline transformations.
-
-# 
-
-# \### Milestone 2 – Relational Model and Data Quality
-
-# 
-
-# Execute the following files in order:
-
-# 
-
-# ```powershell
-
-# Run-SQL sql\\ddl\\06\_normalized\_schema.sql
-
-# Run-SQL sql\\transform\\03\_load\_normalized.sql
-
-# Run-SQL sql\\ddl\\07\_bus\_plan\_normalized.sql
-
-# Run-SQL sql\\transform\\04\_load\_bus\_plan.sql
-
-# Run-SQL sql\\ddl\\08\_zone.sql
-
-# Run-SQL sql\\transform\\05\_load\_zones.sql
-
-# Run-SQL sql\\ddl\\09\_update\_bus\_plan.sql
-
-# Run-SQL sql\\ddl\\10\_data\_quality.sql
-
-# Run-SQL sql\\transform\\06\_data\_quality.sql
-
-# Run-SQL sql\\transform\\07\_load\_silver.sql
-
-# Run-SQL sql\\analytics\\01\_dq\_summary.sql
-
-# Run-SQL sql\\analytics\\02\_dq\_report.sql
-
-# ```
-
-# 
-
-# \### Milestone 3 – Trajectories and Zone Events
-
-# 
-
-# ```powershell
-
-# Run-SQL sql\\transform\\08\_trajectories.sql
-
-# Run-SQL sql\\analytics\\03\_trajectory\_stats.sql
-
-# Run-SQL sql\\transform\\09\_zone\_events.sql
-
-# Run-SQL sql\\analytics\\04\_zone\_report.sql
-
-# ```
-
-# 
-
-# \### Milestone 4 – Analytics and Performance
-
-# 
-
-# ```powershell
-
-# Run-SQL sql\\analytics\\05\_bus\_speed.sql
-
-# Run-SQL sql\\analytics\\06\_slowest\_plans.sql
-
-# Run-SQL sql\\analytics\\07\_index\_benchmark.sql
-
-# ```
-
-# 
-
-# The benchmark temporarily removes constraint indexes inside a transaction and restores them using ROLLBACK.
-
-# 
-
-# For each benchmark condition, execute one warm-up run followed by five measured runs and calculate the median execution time.
-
-# 
-
-# The numbered SQL scripts are intended for staged initialization. They should not all be rerun blindly against an already populated database.
-
-# 
-
-# \## 8. Local Experimental Results
-
-# 
-
-# | Metric | Result |
-
-# |---|---:|
-
-# | Reference buses | 2,090 |
-
-# | Transport plans | 57 |
-
-# | Raw GPS records | 369,836 |
-
-# | Clean GPS records | 369,836 |
-
-# | Rejected records | 0 |
-
-# | Bus trajectories | 6,021 |
-
-# | Role-based zone events | 33,070 |
-
-# | Unique geographic zones | 36 |
-
-# | Plan-zone associations | 284 |
-
-# 
-
-# \## 9. Index Performance
-
-# 
-
-# | Query | Before (ms) | After (ms) | Improvement |
-
-# |---|---:|---:|---:|
-
-# | Bus Query – B-tree | 13.270 | 0.109 | 99.18% |
-
-# | Spatial Query – GiST | 172.824 | 16.116 | 90.67% |
-
-# | Speed Query – B-tree | 41.716 | 42.304 | -1.41% |
-
-# 
-
-# The speed index did not improve performance because approximately 95.25% of the records satisfied the speed filter.
-
-# 
-
-# \## 10. Reports
-
-# 
-
-# All experimental results are available in the `docs/` directory, including:
-
-# 
-
-# \- ER\_Diagram.png
-
-# \- Architecture\_Diagram.png
-
-# \- row\_count\_report.csv
-
-# \- data\_quality\_report.csv
-
-# \- trajectory\_report.csv
-
-# \- zone\_events\_report.csv
-
-# \- bus\_speed\_report.csv
-
-# \- plan\_speed\_report.csv
-
-# \- slowest\_plans\_report.csv
-
-# \- index\_performance\_report.csv
-
-# \- index\_benchmark\_trials.csv
-
-# \- report.pdf
-
-# 
-
-# \## 11. Limitations
-
-# 
-
-# The reported results were collected using the local simulator. Full ingestion and fault-validation testing against the instructor's shared simulator have not yet been confirmed.
-
-# 
-
-# Run 3 was interrupted during reconnection testing. The analytics include this partial run.
-
-# 
-
-# One transport plan has missing entrance geometry. All 57 plans share their respective departure and return parking zones, so parking events must not be double-counted when interpreting physical visits.
-
-# 
-
-# The additional 30-meter zone buffer described in the assignment requires further validation.
-
-# 
-
-# \## 12. Stop the Project
-
-# 
-
-# To stop the containers while preserving the database:
-
-# 
-
-# ```powershell
-
-# docker compose stop
-
-# ```
-
-# 
-
-# To resume database analysis:
-
-# 
-
-# ```powershell
-
-# docker compose start db
-
-# ```
-
-# 
-
-# Do not use `docker compose down -v` unless you intentionally want to delete the stored database volume.
-
+**Warning:** Do not use `docker compose down -v` unless you intentionally want to delete the stored database volume.
