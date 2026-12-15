@@ -1,0 +1,105 @@
+Project Hajj_Fleet_Pulse {
+  database_type: 'PostgreSQL'
+}
+
+Table ref.company {
+  company_id integer [pk, increment]
+  company_name text [not null, unique]
+}
+
+Table ref.office {
+  office_id integer [pk, increment]
+  office_number text [not null]
+  company_id integer [not null]
+
+  indexes {
+    (company_id, office_number) [unique]
+  }
+}
+
+Table ref.carrier {
+  carrier_id integer [pk, increment]
+  carrier_code text [not null, unique]
+  carrier_name text [not null]
+}
+
+Table ref.plan_type {
+  plan_type_id integer [pk, increment]
+  plan_type_name text [not null, unique]
+}
+
+Table ref.transport_type {
+  transport_type_id integer [pk, increment]
+  transport_type_name text [not null, unique]
+}
+
+Table ref.bus {
+  b_id bigint [pk]
+  company_id integer [not null]
+  carrier_id integer [not null]
+  plate text [not null, unique]
+  category text [not null]
+  seats integer [not null, note: 'CHECK (seats > 0)']
+}
+
+Table ref.plan {
+  plan_id text [pk]
+  office_id integer [not null]
+  plan_type_id integer [not null]
+  transport_type_id integer [not null]
+  period text
+  number_of_buses integer [note: 'CHECK (number_of_buses >= 0)']
+  allocated_haj integer [note: 'CHECK (allocated_haj >= 0)']
+  timing_start_at text
+  timing_start_at_hijri text
+  timing_end_at text
+  timing_end_at_hijri text
+  path_geom "geometry(Geometry,4326)"
+  internal_path "geometry(Geometry,4326)"
+  updated_at text
+}
+
+Table ref.bus_plan {
+  b_id bigint [pk]
+  plan_id text [not null]
+}
+
+Table ref.zone {
+  zone_id integer [pk, increment]
+  zone_name text [not null]
+  zone_type text [not null, note: 'parking, pickup, entrance, dropoff']
+  geom "geometry(Geometry,4326)" [not null]
+  geom_utm "geometry(Geometry,32637)" [not null]
+}
+
+Table ref.plan_zone {
+  plan_id text [not null]
+  zone_id integer [not null]
+  role text [not null, note: 'get_parking, pickup, entrance, dropoff, set_parking']
+
+  indexes {
+    (plan_id, role) [pk]
+  }
+}
+
+// Relationships
+
+Ref: ref.office.company_id > ref.company.company_id
+
+Ref: ref.bus.company_id > ref.company.company_id
+
+Ref: ref.bus.carrier_id > ref.carrier.carrier_id
+
+Ref: ref.plan.office_id > ref.office.office_id
+
+Ref: ref.plan.plan_type_id > ref.plan_type.plan_type_id
+
+Ref: ref.plan.transport_type_id > ref.transport_type.transport_type_id
+
+Ref: ref.bus.b_id - ref.bus_plan.b_id
+
+Ref: ref.bus_plan.plan_id > ref.plan.plan_id
+
+Ref: ref.plan_zone.plan_id > ref.plan.plan_id
+
+Ref: ref.plan_zone.zone_id > ref.zone.zone_id
