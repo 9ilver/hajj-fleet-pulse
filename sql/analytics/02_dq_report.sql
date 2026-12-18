@@ -4,9 +4,8 @@ FROM raw.position
 
 UNION ALL
 
-SELECT 'Clean Records', COUNT(*)
+SELECT 'Clean Records', COUNT(DISTINCT position_id)
 FROM silver.position
-
 UNION ALL
 
 SELECT 'Rejected Records', COUNT(DISTINCT position_id)

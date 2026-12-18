@@ -1,3 +1,4 @@
+
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS mob.zone_events (
@@ -31,8 +32,10 @@ CREATE TABLE IF NOT EXISTS mob.zone_events (
     )
 );
 
+-- Remove old events before recalculation
+DELETE FROM mob.zone_events;
 
--- Extract trajectory portions inside assigned zones
+-- Extract the exact time intervals inside buffered zones
 WITH zone_visits AS (
     SELECT
         br.b_id,
@@ -41,10 +44,12 @@ WITH zone_visits AS (
         z.zone_id,
         pz.role,
 
-        atGeometry(
-            br.traj,
-            z.geom_utm
-        ) AS inside_traj
+        whenTrue(
+            tIntersects(
+                br.traj,
+                ST_Buffer(z.geom_utm, 30)
+            )
+        ) AS periods_inside
 
     FROM mob.bus_run br
 
@@ -56,9 +61,10 @@ WITH zone_visits AS (
 
     JOIN ref.zone z
         ON pz.zone_id = z.zone_id
+
+    WHERE br.traj IS NOT NULL
 ),
 
--- Extract each continuous visit separately
 visit_intervals AS (
     SELECT
         v.b_id,
@@ -66,19 +72,19 @@ visit_intervals AS (
         v.plan_id,
         v.zone_id,
         v.role,
+
         lower(s.visit_span) AS entry_time,
         upper(s.visit_span) AS exit_time
 
     FROM zone_visits v
 
     CROSS JOIN LATERAL
-        unnest(spans(getTime(v.inside_traj)))
+        unnest(spans(v.periods_inside))
         AS s(visit_span)
 
-    WHERE v.inside_traj IS NOT NULL
+    WHERE v.periods_inside IS NOT NULL
 )
-
--- Store entry, exit and dwell time
+-- Calculate and store dwell time
 INSERT INTO mob.zone_events (
     b_id,
     run_no,
@@ -89,6 +95,7 @@ INSERT INTO mob.zone_events (
     exit_time,
     dwell_seconds
 )
+
 SELECT
     b_id,
     run_no,
@@ -104,9 +111,17 @@ SELECT
 
 FROM visit_intervals
 
-ON CONFLICT DO NOTHING;
+ON CONFLICT (
+    b_id,
+    run_no,
+    plan_id,
+    zone_id,
+    role,
+    entry_time
+)
+DO NOTHING;
 
-
+-- Create indexes
 CREATE INDEX IF NOT EXISTS idx_zone_events_bus
 ON mob.zone_events (b_id, run_no);
 

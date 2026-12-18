@@ -1,6 +1,7 @@
+
 BEGIN;
 
--- Missing fields
+-- 1. Missing fields
 INSERT INTO dq.rejected_position (position_id, reason)
 SELECT position_id, 'missing_fields'
 FROM raw.position
@@ -15,7 +16,7 @@ WHERE b_id IS NULL
 ON CONFLICT DO NOTHING;
 
 
--- Invalid coordinates
+-- 2. Invalid coordinates
 INSERT INTO dq.rejected_position (position_id, reason)
 SELECT position_id, 'invalid_coordinates'
 FROM raw.position
@@ -24,7 +25,7 @@ WHERE lt NOT BETWEEN -90 AND 90
 ON CONFLICT DO NOTHING;
 
 
--- Zero coordinates
+-- 3. Zero coordinates
 INSERT INTO dq.rejected_position (position_id, reason)
 SELECT position_id, 'zero_coordinates'
 FROM raw.position
@@ -32,7 +33,7 @@ WHERE lt = 0 AND ln = 0
 ON CONFLICT DO NOTHING;
 
 
--- Exact duplicate records
+-- 4. Exact duplicate records
 INSERT INTO dq.rejected_position (position_id, reason)
 SELECT position_id, 'duplicate'
 FROM (
@@ -47,7 +48,7 @@ WHERE rn > 1
 ON CONFLICT DO NOTHING;
 
 
--- Repeated timestamps
+-- 5. Repeated timestamps
 INSERT INTO dq.rejected_position (position_id, reason)
 SELECT position_id, 'repeated_timestamp'
 FROM (
@@ -65,7 +66,7 @@ WHERE rn > 1
 ON CONFLICT DO NOTHING;
 
 
--- Unknown bus IDs
+-- 6. Unknown bus IDs
 INSERT INTO dq.rejected_position (position_id, reason)
 SELECT p.position_id, 'unknown_bus'
 FROM raw.position p
@@ -76,7 +77,7 @@ WHERE b.b_id IS NULL
 ON CONFLICT DO NOTHING;
 
 
--- Invalid speed or heading
+-- 7. Invalid speed or heading
 INSERT INTO dq.rejected_position (position_id, reason)
 SELECT position_id, 'invalid_speed_heading'
 FROM raw.position
@@ -85,27 +86,53 @@ WHERE sp < 0
 ON CONFLICT DO NOTHING;
 
 
--- Late records
+-- 8. Clock skew
+WITH skewed_buses AS (
+    SELECT b_id, run_no
+    FROM raw.position
+    WHERE b_id IS NOT NULL
+      AND run_no IS NOT NULL
+      AND st IS NOT NULL
+      AND dt IS NOT NULL
+    GROUP BY b_id, run_no
+    HAVING COUNT(*) >= 10
+       AND COUNT(*) FILTER (
+           WHERE ABS((st - dt) - 500) >= 60000
+       )::numeric / COUNT(*) >= 0.80
+)
 INSERT INTO dq.rejected_position (position_id, reason)
-SELECT position_id, 'late_data'
-FROM raw.position
-WHERE st - dt > 30000
+SELECT p.position_id, 'clock_skew'
+FROM raw.position p
+JOIN skewed_buses s
+    ON p.b_id = s.b_id
+   AND p.run_no = s.run_no
+WHERE ABS((p.st - p.dt) - 500) >= 60000
 ON CONFLICT DO NOTHING;
 
 
--- Clock skew
+-- 9. Late records
 INSERT INTO dq.rejected_position (position_id, reason)
-SELECT position_id, 'clock_skew'
-FROM raw.position
-WHERE dt > st
+SELECT p.position_id, 'late_data'
+FROM raw.position p
+WHERE p.st - p.dt > 30000
+  AND NOT EXISTS (
+      SELECT 1
+      FROM raw.position cp
+      JOIN dq.rejected_position cd
+        ON cd.position_id = cp.position_id
+       AND cd.reason = 'clock_skew'
+      WHERE cp.b_id = p.b_id
+        AND cp.run_no = p.run_no
+  )
 ON CONFLICT DO NOTHING;
 
 
--- Out-of-order records
+-- 10. Out-of-order records
 INSERT INTO dq.rejected_position (position_id, reason)
 SELECT position_id, 'out_of_order'
 FROM (
-    SELECT position_id, dt,
+    SELECT position_id,
+           dt,
            MAX(dt) OVER (
                PARTITION BY b_id, run_no
                ORDER BY position_id
@@ -118,7 +145,7 @@ WHERE dt < previous_dt
 ON CONFLICT DO NOTHING;
 
 
--- Impossible jumps
+-- 11. Impossible jumps
 WITH valid_positions AS (
     SELECT
         p.position_id,

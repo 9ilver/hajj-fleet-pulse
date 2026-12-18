@@ -66,7 +66,8 @@ def save_status(conn, status):
     run_no = status["runs"]
     window_start = status["windowStart"]
     speed_factor = status["speedFactor"]
-
+    if window_start is None:
+        return None
     with conn.transaction():
 
         result = conn.execute("""
@@ -360,7 +361,7 @@ async def main():
                                 last_status = time.monotonic()
 
                         # Save GPS records in batches
-                        if (
+                        if current_run is not None and (
                             len(batch) >= BATCH_SIZE
                             or now - last_batch
                             >= BATCH_INTERVAL
