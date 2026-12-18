@@ -1,3 +1,4 @@
+BEGIN;
 -- Average speed and distance per bus and run
 
 CREATE OR REPLACE VIEW mob.bus_speed AS
@@ -11,7 +12,8 @@ SELECT
 FROM mob.bus_run;
 
 
--- Average speed per transport plan
+-- Average unrounded bus-run speeds before rounding the plan result.
+-- Preserve the original distance metric based on displayed bus-run km.
 
 CREATE OR REPLACE VIEW mob.plan_speed AS
 SELECT
@@ -21,9 +23,9 @@ SELECT
     pt.plan_type_name,
     COUNT(DISTINCT s.b_id) AS total_buses,
     COUNT(*) AS total_trajectories,
-    ROUND(AVG(s.avg_kmh), 2) AS avg_kmh,
-    ROUND(AVG(s.km), 2) AS avg_distance_km
-FROM mob.bus_speed s
+    ROUND(AVG(twAvg(speed(s.traj)) * 3.6)::numeric, 2) AS avg_kmh,
+    ROUND(AVG(ROUND((length(s.traj) / 1000)::numeric, 1)), 2) AS avg_distance_km
+FROM mob.bus_run s
 JOIN ref.bus_plan bp
     ON s.b_id = bp.b_id
 JOIN ref.plan p
@@ -48,3 +50,4 @@ FROM mob.plan_speed
 WHERE avg_kmh IS NOT NULL
 ORDER BY avg_kmh, plan_id
 LIMIT 5;
+COMMIT;

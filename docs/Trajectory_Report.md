@@ -1,1 +1,18 @@
-\# Trajectory and Zone Events Report\*\*Hajj Fleet Pulse – Milestone 3\*\*\## 1. OverviewMobilityDB and PostGIS were used to construct temporal trajectories from 369,836 validated GPS records.\## 2. Trajectory Results| Metric | Result ||---|---:|| Total GPS records | 369,836 || Total trajectories | 6,021 || Average time gap | 49.86 seconds || Maximum time gap | 230.01 seconds || Gap threshold | 300 seconds || Gaps above the threshold | 0 || Total distance | 146,842.26 km |Trajectories were constructed separately for each bus and simulation run. Spatial-temporal GiST indexes were created to support efficient queries.\## 3. Zone Events| Zone Role | Events | Average Dwell Time ||---|---:|---:|| Drop-off | 9,503 | 0.87 min || Entrance | 8,003 | 2.14 min || Pickup | 7,280 | 1.48 min || Get Parking | 4,142 | 0.61 min || Set Parking | 4,142 | 0.61 min || Total | 33,070 | — |\## 4. MethodologyTemporal trajectories were restricted to their assigned geographic zones using MobilityDB. Entry times, exit times, and dwell durations were extracted from the resulting temporal intervals.\## 5. Limitations\- Run 3 was interrupted during the reconnection test.\- All 57 plans share the same departure and return parking zone. Therefore, role-based parking events may represent the same physical visit.\- One transport plan has missing entrance geometry.\- Dwell time represents observed presence inside a zone, not necessarily stationary time.\- The results are based on local simulator data.\## 6. ConclusionThe trajectory construction and zone event extraction processes were successfully implemented. The resulting data supports further transportation performance analysis in Milestone 4.
+# Hajj Fleet Pulse | Trajectories and visits
+
+The four local runs contributed 518,710 accepted positions and 8,060 bus–run trajectories. Runs 2, 3, 6 and 92 contributed 2,044, 1,933, 2,044 and 2,039 trajectories respectively. Run 3 is partial.
+
+MobilityDB orders points by simulated time and breaks sequences at gaps longer than five minutes to avoid interpolating long periods of missing data. The pipeline projects trajectories into EPSG:32637. It intersects each trajectory with the assigned zones buffered by 30 m and measures continuous intervals of presence.
+
+| Role | Events |
+|---|---:|
+| Pickup | 10,007 |
+| Entrance | 11,237 |
+| Drop-off | 10,773 |
+| Departure parking | 11,407 |
+| Return parking | 11,407 |
+| **Role events** | **54,831** |
+
+The two parking roles share geometry within each plan. Include just one in physical parking summaries. Time in a zone may include movement. One plan lacks entrance geometry.
+
+Source: [Final plan analysis](final_plan_analysis.csv), grouped by role across 57 plans.

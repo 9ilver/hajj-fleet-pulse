@@ -1,15 +1,15 @@
-﻿metric,total
-Impossible Jumps,0
-Out of Order,0
-Clock Skew,0
-Late Data,0
-Invalid Speed or Heading,0
-Unknown Buses,0
-Repeated Timestamps,0
-Duplicates,0
-Zero Coordinates,0
+metric,total
+Total Raw Records,523575
+Clean Records,518710
+Rejected Records,4865
+Missing Fields,300
 Invalid Coordinates,0
-Missing Fields,0
-Rejected Records,0
-Clean Records,369836
-Total Raw Records,369836
+Zero Coordinates,158
+Duplicates,1545
+Repeated Timestamps,1545
+Unknown Buses,176
+Invalid Speed or Heading,0
+Late Data,298
+Clock Skew,363
+Out of Order,1757
+Impossible Jumps,601

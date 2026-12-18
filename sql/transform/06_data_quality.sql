@@ -155,7 +155,7 @@ WITH valid_positions AS (
         r.speed_factor,
         ST_SetSRID(
             ST_MakePoint(p.ln, p.lt), 4326
-        )::geography AS geom
+        ) AS geom
     FROM raw.position p
     JOIN raw.sim_run r
         ON p.run_no = r.run_id
@@ -179,7 +179,7 @@ INSERT INTO dq.rejected_position (position_id, reason)
 SELECT position_id, 'impossible_jump'
 FROM ordered_positions
 WHERE dt > previous_dt
-  AND ST_Distance(geom, previous_geom)
+  AND ST_DistanceSphere(geom, previous_geom)
       / NULLIF(
           (dt - previous_dt)
           * speed_factor / 1000.0, 0
