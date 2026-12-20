@@ -1,5 +1,35 @@
-# Reading the results
+# Project Reports and Results
 
-Use [report.pdf](report.pdf), [the four-run plan export](final_plan_analysis.csv), [the measured trials](index_benchmark_final.csv), [quality findings](Data_Quality_Report.md) and [trajectories](Trajectory_Report.md) for the four-run results.
+This directory contains the final reports, diagrams, and experimental results for Hajj Fleet Pulse.
 
-The [quality counts](data_quality_report.csv) cover all four runs. The original row_count_report.csv, bus_speed_report.csv, plan_speed_report.csv, slowest_plans_report.csv, trajectory_report.csv, zone_events_report.csv, index_benchmark_trials.csv and index_performance_report.csv are earlier snapshots. Do not mix them with the four-run totals. The row-count export only covers the intervals shown in that file.
+## Documentation
+
+- [Final Project Report](report.pdf)
+- [System Architecture](Architecture_Diagram.png)
+- [ER Diagram](ER_Diagram.png)
+- [ER Diagram Source](ER_Diagram.dbml)
+
+## Experimental Results
+
+- [Data Quality Report](Data_Quality_Report.md)
+- [Data Quality Statistics](data_quality_report.csv)
+- [Trajectory Report](Trajectory_Report.md)
+- [Final Plan Analysis](final_plan_analysis.csv)
+- [Index Performance Benchmark](index_benchmark_final.csv)
+- [Row Count Report](row_count_report.csv)
+
+## Dataset Summary
+
+| Metric | Result |
+|---|---:|
+| Simulation Runs | 4 |
+| Raw GPS Records | 523,575 |
+| Accepted Records | 518,710 |
+| Rejected Records | 4,865 |
+| Bus Trajectories | 8,060 |
+| Zone Events | 54,831 |
+
+## Notes
+
+The results are based on four local simulation runs.
+The row-count report covers only the recorded time intervals.
