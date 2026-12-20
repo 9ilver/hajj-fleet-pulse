@@ -1,7 +1,0 @@
-Query,Condition,Trial_1_ms,Trial_2_ms,Trial_3_ms,Trial_4_ms,Trial_5_ms,Median_ms
-Bus_Query,Without_Index,15.405,13.129,11.513,13.746,13.270,13.270
-Bus_Query,With_Index,0.734,0.108,0.109,0.121,0.101,0.109
-Spatial_Query,Without_Index,383.341,167.277,172.824,178.316,162.728,172.824
-Spatial_Query,With_Index,39.847,17.823,15.681,16.116,15.857,16.116
-Speed_Query,Without_Index,43.545,41.716,40.977,40.800,44.649,41.716
-Speed_Query,With_Index,42.582,45.279,42.304,40.012,41.098,42.304
