@@ -1,4 +1,0 @@
-Query,Index_Type,Median_Before_ms,Median_After_ms,Improvement_Percent,Build_Time_ms,Size_Bytes,Shared_Hit_Before,Shared_Read_Before,Shared_Hit_After,Shared_Read_After
-Bus_Query,B-tree,13.270,0.109,99.18,162.612,15040512,6000,137,82,0
-Spatial_Query,GiST,172.824,16.116,90.67,585.636,15441920,6760,105,14259,0
-Speed_Query,B-tree,41.716,42.304,-1.41,128.584,8339456,5990,73,5794,269
